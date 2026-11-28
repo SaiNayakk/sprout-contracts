@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://sainayakk.github.io/sprout-platform/contracts/events/payments/railpay-webhook.v1.schema.json",
+  "title": "payments.railpay.webhook v1",
+  "description": "Signed webhook event envelope delivered by Railpay to sprout-payments (/internal/v1/railpay-events).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "object", "type", "createdAt", "data"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^evt_" },
+    "object": { "const": "event" },
+    "type": {
+      "type": "string",
+      "enum": [
+        "payment.authorised",
+        "payment.declined",
+        "payment.captured",
+        "payment.voided",
+        "payment.reversed",
+        "refund.succeeded",
+        "refund.failed",
+        "dispute.created",
+        "dispute.won",
+        "dispute.lost",
+        "payout.paid"
+      ]
+    },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "data": { "type": "object" }
+  }
+}

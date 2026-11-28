@@ -274,6 +274,167 @@ paths:
           content:
             application/problem+json:
               schema: { $ref: '#/components/schemas/Problem' }
+  /v1/card-topups/config:
+    get:
+      operationId: getCardTopUpConfig
+      summary: Whether adding money by card is currently enabled
+      security: []
+      responses:
+        '200':
+          description: Card top-up feature status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardTopUpConfig' }
+  /v1/card-topups/quote:
+    get:
+      operationId: quoteCardTopUp
+      summary: Quote the converted USD card charge for an INR top-up amount
+      parameters:
+        - name: amount
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Amount' }
+      responses:
+        '200':
+          description: Deterministic INR to USD quote from Railpay/Railnet
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardTopUpQuote' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /v1/card-topups:
+    post:
+      operationId: createCardTopUp
+      summary: Start adding money by card through Railpay hosted card form
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MoneyRequest' }
+      responses:
+        '201':
+          description: Checkout session created; send the customer browser to checkoutUrl
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardTopUp' }
+        '200':
+          description: Already created with this Idempotency-Key
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardTopUp' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/NoAccount' }
+        '503': { $ref: '#/components/responses/Problem' }
+    get:
+      operationId: listCardTopUps
+      summary: My recent card top-ups, newest first
+      responses:
+        '200':
+          description: Card top-ups
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [topUps]
+                properties:
+                  topUps: { type: array, items: { $ref: '#/components/schemas/CardTopUp' } }
+  /v1/card-topups/{id}:
+    get:
+      operationId: getCardTopUp
+      summary: One card top-up
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The card top-up
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardTopUp' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /v1/card-topups/{id}/sync:
+    post:
+      operationId: syncCardTopUp
+      summary: Reconcile a card top-up directly with Railpay after checkout return
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Updated card top-up state
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardTopUp' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /v1/card-topups/{id}/return:
+    get:
+      operationId: handleCardTopUpReturn
+      summary: Return URL target after the customer finishes the Railpay hosted card form
+      security: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: session_id
+          in: query
+          required: false
+          schema: { type: string }
+        - name: payment_id
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '302':
+          description: Redirects back to the Sprout web money screen after reconciling with Railpay
+        '200':
+          description: Reconciled card top-up state when JSON is requested
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CardTopUp' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /internal/v1/railpay-events:
+    post:
+      operationId: receiveRailpayEvent
+      summary: Railpay webhook receiver for payment captures, declines, reversals, refunds and disputes
+      description: |
+        Signed with `Railpay-Signature: t=<unix>,v1=<hex HMAC-SHA256 of "t.body">` using Sprout's Railpay webhook
+        secret, and identified by `Railpay-Event-Id`. Applied idempotently and safely regardless of event ordering.
+      security: []
+      parameters:
+        - name: Railpay-Signature
+          in: header
+          required: false
+          schema: { type: string }
+        - name: Railpay-Event-Id
+          in: header
+          required: false
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '204': { description: 'Applied or already applied.' }
+        '401':
+          description: 'Missing, stale, or invalid signature (`INVALID_SIGNATURE`).'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '503':
+          description: 'Transient failure (e.g. ledger unavailable); Railpay retries.'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
 components:
   securitySchemes:
     bearer: { type: http, scheme: bearer, bearerFormat: JWT }
@@ -364,6 +525,45 @@ components:
         amount: { $ref: '#/components/schemas/Amount' }
         payeeName: { type: string }
         at: { type: string, format: date-time }
+    CardTopUpConfig:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+    CardTopUpQuote:
+      type: object
+      required: [enabled, inrAmount, usdAmount]
+      properties:
+        enabled: { type: boolean }
+        inrAmount: { $ref: '#/components/schemas/Amount' }
+        usdAmount:
+          type: string
+          pattern: '^[0-9]{1,13}(\.[0-9]{1,2})?$'
+        conversionRate: { type: string }
+        markupBps: { type: integer }
+    CardTopUp:
+      type: object
+      required: [id, amount, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        amount: { $ref: '#/components/schemas/Amount' }
+        usdAmount:
+          type: string
+          pattern: '^[0-9]{1,13}(\.[0-9]{1,2})?$'
+        conversionRate: { type: string }
+        status:
+          type: string
+          enum: [PENDING, COMPLETED, DECLINED, REVERSED, FAILED, REFUNDED, DISPUTED]
+        checkoutUrl: { type: string }
+        railpaySessionId: { type: string }
+        railpayPaymentId: { type: string }
+        refundedAmount: { $ref: '#/components/schemas/Amount' }
+        disputeStatus:
+          type: string
+          enum: [OPEN, WON, LOST]
+        failureReason: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
     Problem:
       type: object
       required: [type, title, status, code]

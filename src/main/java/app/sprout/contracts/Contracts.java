@@ -74,6 +74,9 @@ public final class Contracts {
     /** JSON Schema for the identity.user.registered event, version 1. */
     public static final String USER_REGISTERED_V1 = "sprout/contracts/events/identity/user-registered.v1.schema.json";
 
+    /** JSON Schema for signed Railpay webhooks received by payments, version 1. */
+    public static final String RAILPAY_WEBHOOK_V1 = "sprout/contracts/events/payments/railpay-webhook.v1.schema.json";
+
     private Contracts() {}
 
     /** Reads a contract file from the classpath as UTF-8 text. */
