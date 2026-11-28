@@ -41,7 +41,9 @@ class ContractsTest {
         Object[][] specs = {
                 {Contracts.ACCOUNTS_V1, new String[] {"/v1/accounts", "/v1/accounts/me"}},
                 {Contracts.LEDGER_V1, new String[] {"/v1/journal-entries", "/v1/accounts/{account}", "/v1/trial-balance"}},
-                {Contracts.PAYMENTS_V1, new String[] {"/v1/balance", "/v1/deposits", "/v1/withdrawals", "/internal/v1/bank-events"}},
+                {Contracts.PAYMENTS_V1, new String[] {"/v1/balance", "/v1/deposits", "/v1/withdrawals", "/internal/v1/bank-events",
+                        "/v1/card-topups/config", "/v1/card-topups/quote", "/v1/card-topups", "/v1/card-topups/{id}",
+                        "/v1/card-topups/{id}/sync", "/v1/card-topups/{id}/return", "/internal/v1/railpay-events"}},
                 {Contracts.BANK_V1, new String[] {"/v1/accounts", "/v1/requests/{id}/approve", "/partner/v1/collect-requests",
                         "/partner/v1/payouts"}}};
         for (Object[] spec : specs) {
@@ -202,5 +204,14 @@ class ContractsTest {
                  "data":{"userId":"5d1f2b8e-2a47-4c39-9e1b-7c0f6a2d4e90","email":"a@b.co","displayName":"A","password":"x"}}
                 """);
         assertThat(schema.validate(bad)).isNotEmpty();
+    }
+
+    @Test
+    void railpayWebhookExampleMatchesItsSchema() throws Exception {
+        JsonSchema schema = JsonSchemaFactory.getInstance(SpecVersion.VersionFlag.V202012)
+                .getSchema(Contracts.read(Contracts.RAILPAY_WEBHOOK_V1));
+        JsonNode example = json.readTree(Contracts.read(
+                "sprout/contracts/events/payments/railpay-webhook.v1.example.json"));
+        assertThat(schema.validate(example)).isEmpty();
     }
 }

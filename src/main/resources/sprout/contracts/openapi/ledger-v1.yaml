@@ -15,6 +15,7 @@ info:
     |---|---|---|
     | `customer:{userId}:cash` | liability (money Sprout owes the customer) | no |
     | `customer:{userId}:withdrawal-hold` | liability (being paid out) | no |
+    | `customer:{userId}:dispute-hold` | liability (held during a card chargeback dispute) | no |
     | `customer:{userId}:order-hold` | liability (blocked for open orders and intraday margin) | no |
     | `customer:{userId}:unsettled` | liability (sale proceeds until settlement) | no |
     | `customer:{userId}:dues` | asset (an intraday loss beyond the customer's money) | no |

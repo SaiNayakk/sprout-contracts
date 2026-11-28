@@ -1,0 +1,18 @@
+{
+  "id": "evt_example000000000001",
+  "object": "event",
+  "type": "payment.captured",
+  "createdAt": "2026-11-02T10:15:00Z",
+  "data": {
+    "id": "pay_example000000000001",
+    "object": "payment",
+    "amount": 850000,
+    "currency": "inr",
+    "billingAmount": 10200,
+    "billingCurrency": "usd",
+    "conversionRate": "70120000",
+    "status": "captured",
+    "reference": "630610000001",
+    "checkoutSessionId": "cs_example000000000001"
+  }
+}
